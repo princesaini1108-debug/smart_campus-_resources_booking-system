@@ -570,6 +570,23 @@
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .grid-2 { grid-template-columns: 1fr; }
     }
+    .login-view { min-height: calc(100vh - 88px); display: grid; place-items: center; padding: 24px; background: #f8fafc; }
+    .login-card { width: min(100%, 420px); background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 32px; box-shadow: 0 8px 28px rgba(15,23,42,.06); }
+    .login-card h1 { margin: 0 0 8px; font-size: 24px; letter-spacing: -.03em; }
+    .login-card p { color: var(--muted); margin: 0 0 22px; font-size: 14px; }
+    .login-card .field { margin-bottom: 15px; }
+    .login-card .field input, .login-card .field select { width: 100%; }
+    .auth-footer { text-align: center; margin: 18px 0 0; color: var(--muted); font-size: 13px; }
+    .auth-footer button { border: 0; background: none; color: #2563eb; cursor: pointer; font: inherit; padding: 0; }
+    .auth-alert { display: none; margin: 14px 0 0; }
+    .account-bar { display:flex; align-items:center; gap:12px; }
+    #accountInfo { color: var(--text-secondary); font-size: 13px; }
+    .btn-approve { background:#15803d; color:#fff; border-color:#15803d; }
+    .btn-approve:hover { background:#166534; border-color:#166534; }
+    .btn-reject { background:#fff; color:#64748b; border:1px solid #cbd5e1; }
+    .btn-reject:hover { background:#f8fafc; color:#334155; }
+    .booking-actions { display:flex; justify-content:flex-end; gap:6px; white-space:nowrap; }
+    .booking-filter-count { display:inline-block; min-width:18px; margin-left:3px; padding:1px 5px; border-radius:10px; background:rgba(100,116,139,.12); font-size:11px; }
   </style>
 </head>
 <body>
@@ -583,6 +600,11 @@
         </div>
       </div>
       <div class="nav-right">
+        <div class="account-bar" id="accountBar" style="display:none;">
+          <span id="accountInfo"></span>
+          <span id="adminBadge" class="badge indigo" style="display:none;">Admin Staff · Admin</span>
+          <button type="button" class="btn btn-ghost btn-xs" id="logoutBtn">Logout</button>
+        </div>
         <div id="apiStatus" class="status-pill">
           <span class="dot"></span>
           <span id="apiStatusText">MySQL Connecting...</span>
@@ -591,7 +613,38 @@
     </div>
   </header>
 
-  <main class="shell">
+  <main class="login-view" id="loginView">
+    <section class="login-card">
+      <div id="authSignInView">
+        <h1>Sign In</h1>
+        <p>Sign in to manage your campus bookings.</p>
+        <form id="signInForm" novalidate>
+          <div class="field"><label for="signInEmail">Email</label><input id="signInEmail" type="email" autocomplete="email" required /></div>
+          <div class="field"><label for="signInPassword">Password</label><input id="signInPassword" type="password" autocomplete="current-password" required /></div>
+          <button type="submit" class="btn btn-primary submit-btn" id="loginBtn">Sign In</button>
+        </form>
+        <div id="loginAlert" class="alert auth-alert" role="alert"></div>
+        <div id="loginSuccess" class="alert auth-alert ok" role="status" style="display:none;"></div>
+        <p class="auth-footer">Don't have an account? <button type="button" id="showSignUpBtn">Sign up first</button></p>
+      </div>
+      <div id="authSignUpView" style="display:none;">
+        <h1>Create account</h1>
+        <p>Set up your account to book campus resources.</p>
+        <form id="signUpForm" novalidate>
+          <div class="field"><label for="signUpFirstName">First Name</label><input id="signUpFirstName" autocomplete="given-name" required /></div>
+          <div class="field"><label for="signUpLastName">Last Name</label><input id="signUpLastName" autocomplete="family-name" required /></div>
+          <div class="field"><label for="signUpEmail">Email</label><input id="signUpEmail" type="email" autocomplete="email" required /></div>
+          <div class="field"><label for="signUpPassword">Password</label><input id="signUpPassword" type="password" autocomplete="new-password" required /><small class="res-meta">Use at least 8 characters.</small></div>
+          <p class="res-meta" style="margin:0 0 14px;">New accounts are Student. The admin@gmail.com demo account is assigned Admin Staff.</p>
+          <button type="submit" class="btn btn-primary submit-btn" id="signUpBtn">Create Account</button>
+        </form>
+        <div id="signupAlert" class="alert auth-alert" role="alert"></div>
+        <p class="auth-footer">Already have an account? <button type="button" id="showSignInBtn">Sign in</button></p>
+      </div>
+    </section>
+  </main>
+
+  <main class="shell" id="appShell" style="display:none;">
     <!-- 1. Top KPI Summary Strip -->
     <section class="kpi-grid" aria-label="Key Metrics">
       <div class="kpi-card">
@@ -612,16 +665,16 @@
       </div>
       <div class="kpi-card">
         <div class="kpi-top">
-          <span class="kpi-label">Under Maintenance</span>
-          <span class="kpi-tag">Alert</span>
+          <span class="kpi-label" id="kpiThirdLabel">Under Maintenance</span>
+          <span class="kpi-tag" id="kpiThirdTag">Alert</span>
         </div>
         <div class="kpi-val" id="kpiMaint">0</div>
-        <div class="kpi-sub">Assets offline for service</div>
+        <div class="kpi-sub" id="kpiThirdSub">Assets offline for service</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-top">
-          <span class="kpi-label">Active Bookings</span>
-          <span class="kpi-tag">Live</span>
+          <span class="kpi-label" id="kpiFourthLabel">Active Bookings</span>
+          <span class="kpi-tag" id="kpiFourthTag">Live</span>
         </div>
         <div class="kpi-val" id="kpiActiveBookings">0</div>
         <div class="kpi-sub" id="kpiActiveSub">Pending &amp; approved slots</div>
@@ -631,18 +684,19 @@
     <!-- 2. Left/Main Column (Inventory) & Right Column (Booking Form + Activity Feed) -->
     <section class="workspace">
       <!-- Left: Resource Inventory -->
-      <div class="panel">
+      <div class="panel" id="resourceInventoryPanel">
         <div class="panel-head">
           <div>
             <h2>Resource Inventory</h2>
             <p>Search campus labs &amp; hardware and select an asset to schedule</p>
           </div>
           <div class="panel-actions">
+            <button type="button" class="btn btn-ghost btn-xs" id="resourceInventoryToggle" style="display:none;">Show inventory</button>
             <button type="button" class="btn btn-ghost btn-xs" id="refreshBtn">Refresh</button>
           </div>
         </div>
 
-        <div class="panel-body">
+        <div class="panel-body" id="resourceInventoryContent">
           <div class="toolbar">
             <div class="toolbar-row">
               <input id="searchInput" type="text" placeholder="Search resource name, code, building, or room..." />
@@ -680,7 +734,7 @@
 
       <!-- Right Column: Booking Form + Activity Feed -->
       <div class="col-stack">
-        <div class="panel">
+        <div class="panel" id="bookingRequestPanel">
           <div class="panel-head">
             <div>
               <h2>Booking Request</h2>
@@ -693,8 +747,8 @@
             <form id="bookingForm" novalidate>
               <div class="grid-2">
                 <div class="field">
-                  <label for="userId">User ID</label>
-                  <input type="number" id="userId" min="1" step="1" value="1" required />
+                  <label>Booking as</label>
+                  <div id="bookingUserName" class="field-value"></div>
                 </div>
                 <div class="field">
                   <label for="resourceId">Selected Resource</label>
@@ -757,17 +811,23 @@
     <section class="panel">
       <div class="panel-head">
         <div>
-          <h2>Active &amp; Recent Bookings</h2>
-          <p>Latest 25 bookings with instant ACID cancellation &amp; slot release</p>
+          <h2 id="bookingsTitle">My Bookings</h2>
+          <p id="bookingsDescription">Your recent requests and their current status.</p>
         </div>
         <button type="button" class="btn btn-ghost btn-xs" id="refreshBookingsBtn">Refresh</button>
       </div>
       <div class="panel-body">
         <div id="bookingsAlert" class="alert" role="alert" style="margin-top:0; margin-bottom:14px;"></div>
+        <div id="adminBookingFilters" class="segmented" role="group" aria-label="Booking status filter" style="display:none; margin-bottom:14px;">
+          <button type="button" class="seg-btn active" data-booking-filter="all">All <span id="filterAllCount"></span></button>
+          <button type="button" class="seg-btn" data-booking-filter="pending">Pending <span id="filterPendingCount"></span></button>
+          <button type="button" class="seg-btn" data-booking-filter="approved">Approved <span id="filterApprovedCount"></span></button>
+          <button type="button" class="seg-btn" data-booking-filter="closed">Rejected / Cancelled <span id="filterClosedCount"></span></button>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr>
+              <tr id="bookingsHeadRow">
                 <th>Booking ID</th>
                 <th>Resource</th>
                 <th>Booked By</th>
@@ -797,7 +857,142 @@
     let allBookings = [];
     let selectedResourceId = null;
     let statusFilterValue = '';
+    let bookingFilterValue = 'all';
+    let sessionToken = localStorage.getItem('campusBookingToken') || '';
+    let currentUser = null;
     const logs = [];
+
+    function authHeaders(extra = {}) {
+      return { ...extra, ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}) };
+    }
+
+    function isAdminStaff() {
+      return Boolean(currentUser && (currentUser.is_admin === true || ['admin', 'staff'].includes(String(currentUser.role_name || '').trim().toLowerCase())));
+    }
+
+    function isCampusWideUser() {
+      return isAdminStaff();
+    }
+
+    function roleLabel(role) {
+      return String(role || '').replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+    }
+
+    function applySession(user) {
+      currentUser = user;
+      $('loginView').style.display = 'none';
+      $('appShell').style.display = '';
+      $('accountBar').style.display = 'flex';
+      $('accountInfo').textContent = `Logged in as ${user.full_name}`;
+      $('adminBadge').style.display = isAdminStaff() ? '' : 'none';
+      $('adminBadge').textContent = `Admin Staff · ${roleLabel(user.role_name)}`;
+      $('bookingUserName').textContent = user.full_name;
+      $('bookingsTitle').textContent = isCampusWideUser() ? 'All Campus Booking Requests' : 'My Bookings';
+      $('bookingsDescription').textContent = isAdminStaff()
+        ? 'Review requests from across campus and approve or reject pending bookings.'
+        : 'Your recent requests and their current status.';
+      $('adminBookingFilters').style.display = isAdminStaff() ? 'flex' : 'none';
+      $('bookingRequestPanel').style.display = isAdminStaff() ? 'none' : '';
+      $('resourceInventoryToggle').style.display = isAdminStaff() ? '' : 'none';
+      $('resourceInventoryContent').style.display = isAdminStaff() ? 'none' : '';
+      $('resourceInventoryToggle').textContent = isAdminStaff() ? 'Show inventory' : 'Hide inventory';
+      $('kpiThirdLabel').textContent = isAdminStaff() ? 'Pending Approvals' : 'Under Maintenance';
+      $('kpiFourthLabel').textContent = isAdminStaff() ? 'Approved Bookings' : 'Active Bookings';
+      $('kpiThirdSub').textContent = isAdminStaff() ? 'Requests waiting for staff review' : 'Assets offline for service';
+      $('kpiThirdTag').textContent = isAdminStaff() ? 'Queue' : 'Alert';
+      $('kpiFourthTag').textContent = isAdminStaff() ? 'Confirmed' : 'Live';
+      Promise.all([loadResources(), loadBookings()]);
+    }
+
+    function showAuthView(view) {
+      const signingIn = view === 'signin';
+      $('authSignInView').style.display = signingIn ? '' : 'none';
+      $('authSignUpView').style.display = signingIn ? 'none' : '';
+      $('loginAlert').style.display = 'none';
+      $('signupAlert').style.display = 'none';
+      if (!signingIn) $('loginSuccess').style.display = 'none';
+    }
+
+    async function signIn() {
+      $('loginAlert').style.display = 'none';
+      $('loginSuccess').style.display = 'none';
+      $('loginBtn').disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/login`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: $('signInEmail').value.trim(), password: $('signInPassword').value })
+        });
+        const result = await res.json();
+        if (!res.ok) throw new Error(result.error || 'Sign in failed.');
+        sessionToken = result.token;
+        localStorage.setItem('campusBookingToken', sessionToken);
+        localStorage.setItem('campusBookingUser', JSON.stringify(result.user));
+        $('loginAlert').style.display = 'none';
+        applySession(result.user);
+      } catch (err) {
+        showBanner('loginAlert', 'bad', err.message);
+        $('loginAlert').style.display = 'block';
+      } finally {
+        $('loginBtn').disabled = false;
+      }
+    }
+
+    async function signUp() {
+      $('signupAlert').style.display = 'none';
+      const payload = {
+        first_name: $('signUpFirstName').value.trim(),
+        last_name: $('signUpLastName').value.trim(),
+        email: $('signUpEmail').value.trim(),
+        password: $('signUpPassword').value
+      };
+      if (!payload.first_name || !payload.last_name || !payload.email || !payload.password) {
+        showBanner('signupAlert', 'bad', 'First name, last name, email, and password are required.');
+        $('signupAlert').style.display = 'block';
+        return;
+      }
+
+      $('signUpBtn').disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/signup`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+        if (!res.ok) {
+          const message = result.error === 'All fields are required.'
+            ? 'The API server is running an older signup handler. Stop it, restart it from the app folder with npm start, then reload this page.'
+            : result.error || 'Unable to create account.';
+          throw new Error(message);
+        }
+        $('signInEmail').value = payload.email;
+        $('signInPassword').value = '';
+        showAuthView('signin');
+        showBanner('loginSuccess', 'ok', 'User registered successfully. Please sign in.');
+        $('loginSuccess').style.display = 'block';
+      } catch (err) {
+        showBanner('signupAlert', 'bad', err.message);
+        $('signupAlert').style.display = 'block';
+      } finally {
+        $('signUpBtn').disabled = false;
+      }
+    }
+
+    async function signOut() {
+      if (sessionToken) {
+        try {
+          await fetch(`${API_BASE}/logout`, { method: 'POST', headers: authHeaders() });
+        } catch (_) {}
+      }
+      localStorage.removeItem('campusBookingToken');
+      localStorage.removeItem('campusBookingUser');
+      sessionToken = '';
+      currentUser = null;
+      allBookings = [];
+      $('appShell').style.display = 'none';
+      $('accountBar').style.display = 'none';
+      $('loginView').style.display = 'grid';
+      $('bookingsBody').innerHTML = '<tr><td colspan="6" class="empty-state">Sign in to view bookings.</td></tr>';
+    }
 
     function esc(v) {
       return String(v ?? '').replace(/[&<>"']/g, (c) => ({
@@ -836,7 +1031,7 @@
     function renderBookingStatus(status) {
       const s = String(status || '').trim().toLowerCase();
       if (s === 'pending') return '<span class="badge warn">Pending</span>';
-      if (s === 'confirmed') return '<span class="badge ok">Approved</span>';
+      if (s === 'confirmed' || s === 'approved') return '<span class="badge ok">Approved</span>';
       if (s === 'completed') return '<span class="badge indigo">Completed</span>';
       const label = s ? s[0].toUpperCase() + s.slice(1) : 'Unknown';
       return `<span class="badge bad">${esc(label)}</span>`;
@@ -867,18 +1062,31 @@
     }
 
     function updateKPIs() {
+      const uniqueBookings = [...new Map(allBookings.map((booking) => [String(booking.booking_id), booking])).values()];
       $('kpiTotal').textContent = allResources.length;
       const availCount = allResources.filter((r) => isAvailable(r.status)).length;
       const maintCount = allResources.filter((r) => String(r.status || '').toLowerCase() === 'under_maintenance').length;
       $('kpiAvail').textContent = availCount;
       $('kpiMaint').textContent = maintCount;
 
-      const activeBookings = allBookings.filter((b) => {
+      const activeBookings = uniqueBookings.filter((b) => {
         const s = String(b.status || '').toLowerCase();
         return s === 'pending' || s === 'confirmed';
       }).length;
-      $('kpiActiveBookings').textContent = activeBookings;
-      $('kpiActiveSub').textContent = `${allBookings.length} recent bookings loaded`;
+      if (isAdminStaff()) {
+        const pendingCount = uniqueBookings.filter((b) => String(b.status || '').toLowerCase() === 'pending').length;
+        const approvedCount = uniqueBookings.filter((b) => ['confirmed', 'approved'].includes(String(b.status || '').toLowerCase())).length;
+        $('kpiMaint').textContent = pendingCount;
+        $('kpiActiveBookings').textContent = approvedCount;
+        $('kpiActiveSub').textContent = `${approvedCount} approved bookings across campus`;
+        $('filterAllCount').textContent = uniqueBookings.length;
+        $('filterPendingCount').textContent = pendingCount;
+        $('filterApprovedCount').textContent = approvedCount;
+        $('filterClosedCount').textContent = uniqueBookings.filter((b) => ['rejected', 'cancelled'].includes(String(b.status || '').toLowerCase())).length;
+      } else {
+        $('kpiActiveBookings').textContent = activeBookings;
+        $('kpiActiveSub').textContent = `${uniqueBookings.length} recent bookings loaded`;
+      }
 
     }
 
@@ -955,6 +1163,7 @@
         const isSel = Number(r.resource_id) === Number(selectedResourceId);
         const loc = [r.building_name, r.room_number ? `${r.room_number}` : ''].filter(Boolean).join(' · ') || '—';
         const avail = isAvailable(r.status);
+        const adminView = isAdminStaff();
 
         return `
           <tr class="${isSel ? 'selected' : ''}">
@@ -969,9 +1178,9 @@
             <td>${renderResourceBadge(r.status)}</td>
             <td style="text-align:right;">
               <button type="button" class="btn ${isSel ? 'btn-primary' : 'btn-ghost'} btn-xs"
-                ${avail ? '' : 'disabled title="Resource currently under maintenance"'}
+                ${adminView || !avail ? 'disabled title="Inventory view only"' : ''}
                 onclick="pickResource(${r.resource_id})">
-                ${isSel ? 'Selected' : 'Select to Book'}
+                ${adminView ? 'Inventory Only' : (isSel ? 'Selected' : 'Select to Book')}
               </button>
             </td>
           </tr>
@@ -983,7 +1192,7 @@
       $('resourceId').value = String(id);
       updateResourcePreview();
       renderResourcesTable();
-      $('userId').focus();
+      $('resourceId').focus();
     }
 
     async function loadResources() {
@@ -1010,13 +1219,43 @@
     }
 
     function renderBookings(bookings) {
-      if (!bookings.length) {
-        $('bookingsBody').innerHTML = '<tr><td colspan="6" class="empty-state">No recent bookings found.</td></tr>';
+      const adminView = isAdminStaff();
+      $('bookingsHeadRow').innerHTML = adminView
+        ? '<th>Booking ID</th><th>Requested By</th><th>Resource</th><th>Date &amp; Time Window</th><th>Purpose</th><th>Status</th><th style="text-align:right;">Actions</th>'
+        : '<th>Booking ID</th><th>Resource</th><th>Booked By</th><th>Time Window</th><th>Status</th><th style="text-align:right;">Action</th>';
+      const filteredBookings = adminView ? bookings.filter((booking) => {
+        const status = String(booking.status || '').toLowerCase();
+        if (bookingFilterValue === 'pending') return status === 'pending';
+        if (bookingFilterValue === 'approved') return ['confirmed', 'approved'].includes(status);
+        if (bookingFilterValue === 'closed') return ['rejected', 'cancelled'].includes(status);
+        return true;
+      }) : bookings;
+      if (!filteredBookings.length) {
+        $('bookingsBody').innerHTML = `<tr><td colspan="${adminView ? 7 : 6}" class="empty-state">${bookings.length ? 'No bookings match this filter.' : 'No recent bookings found.'}</td></tr>`;
         return;
       }
 
-      $('bookingsBody').innerHTML = bookings.map((b) => {
+      $('bookingsBody').innerHTML = filteredBookings.map((b) => {
         const status = String(b.status || '').trim().toLowerCase();
+        if (adminView) {
+          const requester = `${esc(b.booked_by || b.full_name || 'Unknown user')}<div class="res-meta">${esc(b.user_email || '')}</div>`;
+          const resource = `${esc(b.resource_name || 'Resource unavailable')}${b.resource_code ? `<div><span class="code-tag">${esc(b.resource_code)}</span></div>` : ''}`;
+          const when = `${esc(b.booking_date || '')}<div class="mono" style="color:var(--text-secondary);">${esc(b.start_time || '')} → ${esc(b.end_time || '')}</div>`;
+          const actions = status === 'pending'
+            ? `<div class="booking-actions"><button type="button" class="btn btn-approve btn-xs" data-decision-id="${esc(b.booking_id)}" data-decision="approved">Approve</button><button type="button" class="btn btn-reject btn-xs" data-decision-id="${esc(b.booking_id)}" data-decision="rejected">Reject</button></div>`
+            : (['confirmed', 'approved'].includes(status)
+                ? '<span class="res-meta">Approved ✓</span>'
+                : '<span class="res-meta">—</span>');
+          return `<tr>
+            <td class="mono" style="color:var(--muted);">#${esc(b.booking_id)}</td>
+            <td>${requester}</td>
+            <td>${resource}</td>
+            <td>${when}</td>
+            <td>${esc(b.purpose || '—')}</td>
+            <td>${renderBookingStatus(status)}</td>
+            <td style="text-align:right;">${actions}</td>
+          </tr>`;
+        }
         const canCancel = status === 'pending' || status === 'confirmed';
         return `
           <tr>
@@ -1040,8 +1279,12 @@
 
     async function loadBookings() {
       try {
-        const res = await fetch(`${API_BASE}/bookings`);
+        const res = await fetch(`${API_BASE}/bookings`, { headers: authHeaders() });
         const data = await res.json();
+        if (res.status === 401) {
+          await signOut();
+          return;
+        }
         if (!res.ok || !Array.isArray(data)) {
           throw new Error(data.error || 'Unable to load bookings.');
         }
@@ -1056,7 +1299,7 @@
     async function cancelBooking(bookingId, button) {
       button.disabled = true;
       try {
-        const res = await fetch(`${API_BASE}/bookings/${encodeURIComponent(bookingId)}`, { method: 'DELETE' });
+        const res = await fetch(`${API_BASE}/bookings/${encodeURIComponent(bookingId)}`, { method: 'DELETE', headers: authHeaders() });
         const result = await res.json();
         if (!res.ok || !result.success) {
           throw new Error(`HTTP ${res.status} — ${result.error || 'Unable to cancel booking.'}`);
@@ -1081,6 +1324,39 @@
         });
       } finally {
         button.disabled = false;
+      }
+    }
+
+    async function decideBooking(bookingId, decision, button) {
+      const rowButtons = button.closest('tr').querySelectorAll('button[data-decision-id]');
+      rowButtons.forEach((rowButton) => { rowButton.disabled = true; });
+      try {
+        const res = await fetch(`${API_BASE}/bookings/${encodeURIComponent(bookingId)}/decision`, {
+          method: 'PATCH',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ decision })
+        });
+        const result = await res.json();
+        if (!res.ok) throw new Error(result.error || 'Unable to process booking decision.');
+
+        allBookings = allBookings.map((booking) => Number(booking.booking_id) === Number(bookingId)
+          ? { ...booking, status: result.status }
+          : booking);
+        renderBookings(allBookings);
+        updateKPIs();
+        showBanner('bookingsAlert', 'ok', result.message);
+        pushLog({
+          tone: 'ok',
+          label: decision === 'approved' ? 'Approved' : 'Rejected',
+          summary: `Booking #${bookingId}`,
+          detail: `${result.message} by ${currentUser.full_name}.`
+        });
+        await loadBookings();
+      } catch (err) {
+        showBanner('bookingsAlert', 'bad', err.message);
+        pushLog({ tone: 'bad', label: 'Decision Failed', summary: `Booking #${bookingId}`, detail: err.message });
+      } finally {
+        rowButtons.forEach((rowButton) => { rowButton.disabled = false; });
       }
     }
 
@@ -1119,7 +1395,6 @@
       const purposeVal = $('purpose').value.trim();
 
       const payload = {
-        user_id: Number($('userId').value),
         resource_id: Number($('resourceId').value),
         booking_date: startSql.slice(0, 10),
         start_time: startSql,
@@ -1133,7 +1408,7 @@
       try {
         const res = await fetch(`${API_BASE}/bookings`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify(payload)
         });
         const result = await res.json();
@@ -1145,7 +1420,7 @@
           pushLog({
             tone: 'bad',
             label: statusTag,
-            summary: `${resLabel} (User #${payload.user_id})`,
+            summary: `${resLabel} (${currentUser.full_name})`,
             detail: `${startSql} → ${endSql} · ${errMsg}`
           });
           return;
@@ -1157,7 +1432,7 @@
           tone: 'ok',
           label: 'Booking Created',
           summary: `Booking #${result.booking_id} · ${resLabel}`,
-          detail: `User #${payload.user_id} · ${startSql} → ${endSql}`
+          detail: `${currentUser.full_name} · ${startSql} → ${endSql}`
         });
         await Promise.all([loadBookings(), loadResources()]);
       } catch (err) {
@@ -1171,9 +1446,33 @@
     $('searchBtn').addEventListener('click', loadResources);
     $('refreshBtn').addEventListener('click', loadResources);
     $('refreshBookingsBtn').addEventListener('click', loadBookings);
+    $('resourceInventoryToggle').addEventListener('click', () => {
+      const content = $('resourceInventoryContent');
+      const isHidden = content.style.display === 'none';
+      content.style.display = isHidden ? '' : 'none';
+      $('resourceInventoryToggle').textContent = isHidden ? 'Hide inventory' : 'Show inventory';
+    });
+    $('signInForm').addEventListener('submit', (e) => { e.preventDefault(); signIn(); });
+    $('signUpForm').addEventListener('submit', (e) => { e.preventDefault(); signUp(); });
+    $('showSignUpBtn').addEventListener('click', () => showAuthView('signup'));
+    $('showSignInBtn').addEventListener('click', () => showAuthView('signin'));
+    $('logoutBtn').addEventListener('click', signOut);
     $('bookingsBody').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-cancel-id]');
       if (btn && !btn.disabled) cancelBooking(btn.dataset.cancelId, btn);
+      const decisionBtn = e.target.closest('button[data-decision-id]');
+      if (decisionBtn && !decisionBtn.disabled) {
+        decideBooking(decisionBtn.dataset.decisionId, decisionBtn.dataset.decision, decisionBtn);
+      }
+    });
+
+    $('adminBookingFilters').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-booking-filter]');
+      if (!btn) return;
+      document.querySelectorAll('#adminBookingFilters .seg-btn').forEach((filterBtn) => filterBtn.classList.remove('active'));
+      btn.classList.add('active');
+      bookingFilterValue = btn.dataset.bookingFilter;
+      renderBookings(allBookings);
     });
 
     document.querySelectorAll('.seg-btn[data-status-filter]').forEach((btn) => {
@@ -1221,8 +1520,14 @@
       $('endTime').value = `${dayStr}T11:00`;
     })();
 
-    // Initial parallel fetch
-    Promise.all([loadResources(), loadBookings()]);
+    // Restore a live in-memory session after page reload, otherwise show sign-in.
+    try {
+      const savedUser = JSON.parse(localStorage.getItem('campusBookingUser') || 'null');
+      if (sessionToken && savedUser) applySession(savedUser);
+      else { sessionToken = ''; }
+    } catch (_) {
+      sessionToken = '';
+    }
   </script>
 </body>
 </html>

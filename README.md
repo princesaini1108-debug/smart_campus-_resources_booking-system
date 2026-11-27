@@ -88,16 +88,17 @@ reports and telemetry. When MongoDB is unavailable, the dashboard's booking
 and resource features remain usable; maintenance-report endpoints return a
 service-unavailable response.
 
-To run the standalone CRUD and aggregation demonstration from the repository
-root:
+To populate the MongoDB collections from the repository root:
 
 ```powershell
-mongosh .\nosql\mongo_demo.js
+node .\nosql\mongo_demo.js
 ```
 
-**Destructive demo behavior:** the script drops and recreates
-`smart_campus_nosql.maintenance_reports` before inserting its 15 example
-documents. Do not run it against a collection containing data you need.
+The script reads `app/.env`, uses the same `MONGO_URI` and `MONGO_DB` settings
+as the API, and replaces the documents in `maintenance_reports` and `equipment`
+with the 15 inspection reports and 25 seeded campus resources. It preserves the
+collections and indexes while clearing their documents with `deleteMany({})`.
+Do not run it if those two collections contain documents you need to keep.
 
 ## API overview
 
